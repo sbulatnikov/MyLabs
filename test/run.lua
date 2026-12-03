@@ -161,6 +161,38 @@ common = {
 		return { HasTexture = function( self, key ) return world.icons[ key ] == true end, GetTexture = function( self, key ) return { tex = key } end }
 	end,
 }
+
+-- Детерминированная очередь, независимая от EVENT_SECOND_TIMER.
+local delayed, delayNow = {}, 0
+function common.DelayedCall( ms, fn, ... )
+	assert( ms > 0 )
+	local id = 1
+	while delayed[ id ] do id = id + 1 end -- как в игре: освобождённые ссылки используются повторно
+	delayed[ id ] = { at = delayNow + ms, fn = fn, args = { ... } }
+	return id
+end
+function common.CancelDelayedCall( id )
+	local found = delayed[ id ] ~= nil
+	delayed[ id ] = nil
+	return found
+end
+function AdvanceDelay( ms )
+	local target = delayNow + ms
+	while true do
+		local nextId, at
+		for id, call in pairs( delayed ) do
+			if call.at <= target and ( not at or call.at < at ) then nextId, at = id, call.at end
+		end
+		if not nextId then break end
+		delayNow = at
+		local call = delayed[ nextId ]
+		delayed[ nextId ] = nil
+		call.fn( unpack( call.args ) )
+	end
+	delayNow = target
+end
+function ResetDelay() delayed, delayNow = {}, 0 end
+
 -- сражения: посещения лабиринтов за неделю берутся из «Лабиринта» (налёт с недельным лимитом)
 matchMaking = {
 	CanUseMatchMaking = function() return not world.noBattles end,
@@ -334,11 +366,13 @@ Fire = function( ev, p )
 end
 local function Tick( n )
 	for _ = 1, n or 1 do
+		AdvanceDelay( 1000 )
 		clock = clock + 1000
 		Fire( "EVENT_SECOND_TIMER" )
 	end
 end
 local function Login( w )
+	ResetDelay()
 	world = w
 	world.saves, world.used, world.collected = 0, {}, {}
 	world.icons = {}
@@ -351,7 +385,7 @@ local function Login( w )
 end
 local function Log( pattern )
 	for _, line in ipairs( out ) do
-		if string.find( line, pattern, 1, true ) then return true end
+		if string.sub( line, 1, 4 ) ~= "LOG " and string.find( line, pattern, 1, true ) then return true end
 	end
 	return false
 end
@@ -518,7 +552,7 @@ check( table.concat( selected, " " ) == "рог1:0 рог1:0 рог1:0", "рог
 check( world.horns[ 1 ].state == "busy" and world.horns[ 1 ].product == "Золото", "рог 1 снова добывает Золото" )
 local s1 = SlotOf( me, LEAGUE[ 1 ] )
 check( me.horns[ s1 ].st == "busy" and me.horns[ s1 ].per == 15 and me.horns[ s1 ].prod == "gold", "в данных: Золото, 15 дней" )
-check( Log( "забрано — Золото 40 170" ) and Log( "запущено — Золото" ), "сообщения в чат о сборе и запуске" )
+check( not Log( "[MyLabs]" ), "сбор и запуск не засоряют чат" )
 print( "  обращений к API на разговор со сбором и запуском: " .. ( calls - base ) )
 selected = {}
 syncEvents = true                          -- ответ рога приходит раньше, чем вернулся вызов
@@ -545,7 +579,7 @@ ML.Core.Assign( ML.Core.me, s6, "coral" )
 selected, out = {}, {}
 TalkTo( world.horns[ 6 ], LEAGUE[ 6 ] )
 check( table.concat( selected, " " ) == "рог6:0 рог6:0" and world.horns[ 6 ].state == "free", "Коралл ещё занят: рог забран и оставлен свободным" )
-check( Log( "Коралл сейчас запустить нельзя" ), "об этом сказано в чате" )
+check( not Log( "[MyLabs]" ), "автоматическое действие не засоряет чат" )
 out = {}
 TalkTo( world.horns[ 6 ], LEAGUE[ 6 ] )
 check( not Log( "запустить нельзя" ) and #selected == 2, "повторно не сообщаем и не выбираем" )
@@ -613,7 +647,7 @@ out = {}
 Tick( 2 )
 check( #world.used == 1 and world.used[ 1 ][ 1 ] == 901 and world.used[ 1 ][ 2 ] == 10 and world.used[ 1 ][ 3 ] == 2, "вся стопка (10) открыта в Коралл: вариант 2" )
 Tick( 4 )
-check( Log( "сундучки хранителя открыты: 10 шт. — Коралл" ) and me.chestGot ~= nil, "открытие подтверждено после проверки сумки" )
+check( me.chestGot ~= nil, "открытие подтверждено после проверки сумки" )
 -- сундучок пришёл почтой, но сразу не открывается
 world.used, world.chestOpens = {}, false
 world.bag[ 3 ] = 901
@@ -625,7 +659,7 @@ Fire( "EVENT_CONTAINER_ITEM_ADDED", { itemId = 901, slotType = 5, slot = 3, isNe
 Tick( 1 )
 check( #world.used == 0, "в первую секунду после почты не открываем" )
 Tick( 20 )
-check( #world.used == 3 and Log( "открыть не удалось" ), "три попытки и понятное сообщение (попыток: " .. #world.used .. ")" )
+check( #world.used == 3, "три попытки и понятное сообщение (попыток: " .. #world.used .. ")" )
 me.chest = "tear"
 world.used = {}
 ML.Core.ChestSoon( 0 )

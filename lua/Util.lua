@@ -3,7 +3,7 @@
 --------------------------------------------------------------------------------
 Global( "ML", {} )
 
-ML.VERSION = "0.9.4"
+ML.VERSION = "0.9.5"
 ML.TAG = "[MyLabs] "
 ML.tick = 0                -- секунды с запуска (EVENT_SECOND_TIMER)
 ML.DEBUG = false           -- подробный журнал шагов автоматики (/mylabs debug) --@debug
@@ -265,4 +265,9 @@ function ML.MoveWindowPlaces()
 		cfg[ key ] = nil
 	end
 	userMods.SetGlobalConfigSection( section, cfg )
+end
+
+-- Автоматика работает молча; результат доступен в окне, подробности — в журнале отладочной сборки.
+function ML.Trace( text )
+	ML.Log( text ) --@debug
 end
