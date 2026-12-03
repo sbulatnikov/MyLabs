@@ -266,3 +266,8 @@ function ML.MoveWindowPlaces()
 	end
 	userMods.SetGlobalConfigSection( section, cfg )
 end
+
+-- Автоматика работает молча; результат доступен в окне, подробности — в журнале отладочной сборки.
+function ML.Trace( text )
+	ML.Log( text ) --@debug
+end

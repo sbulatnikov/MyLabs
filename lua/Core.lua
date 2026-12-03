@@ -499,7 +499,7 @@ local function Act( objId, idx, what )
 		if not a.told then
 			a.told = true
 			ML.Log( "автоматика остановлена: слишком много шагов подряд у одного рога" ) --@debug
-			ML.Chat( "слишком много действий с одним рогом подряд — пауза 10 секунд" )
+			ML.Trace( "слишком много действий с одним рогом подряд — пауза 10 секунд" )
 		end
 		return false
 	end
@@ -606,20 +606,20 @@ function C.OnInteraction()
 		-- по умолчанию рог продолжает добывать то же самое; занятый Коралл/Гранит второй раз не назначаем
 		if h.assign == nil and st.prod and not C.TakenBy( ch, st.prod, slot ) then h.assign = st.prod end
 		if mine and mine.kind == "launch" then
-			ML.Chat( "рог " .. slot .. ": запущено — " .. ProdTitle( st.prod, st.prodName ) )
+			ML.Trace( "рог " .. slot .. ": запущено — " .. ProdTitle( st.prod, st.prodName ) )
 			pending = nil
 		end
 	elseif st.state == "launched" then
 		SetBusy( ch, h, st.prod, nil, st.amount or ch.vol[ st.prod ], PRODUCTION_DAYS, now )
 		h.broken = nil
-		ML.Chat( "рог " .. slot .. ": запущено — " .. ProdTitle( st.prod ) )
+		ML.Trace( "рог " .. slot .. ": запущено — " .. ProdTitle( st.prod ) )
 		pending = nil
 	elseif st.state == "done" then
 		h.st, h.prod, h.prodName, h.amount, h.per, h.seen = "done", st.prod, st.prodName, st.amount, 0, now
 		h.broken = nil
 	else                                     -- free, collected, canceled
 		if st.state == "collected" or ( mine and mine.kind == "collect" ) then
-			ML.Chat( "рог " .. slot .. ": забрано — " .. ProdTitle( h.prod, h.prodName )
+			ML.Trace( "рог " .. slot .. ": забрано — " .. ProdTitle( h.prod, h.prodName )
 				.. ( type( h.amount ) == "number" and ( " " .. ML.Num( h.amount ) ) or "" ) )
 			if mine and mine.kind == "collect" then pending = nil end
 		end
@@ -654,7 +654,7 @@ function C.OnInteraction()
 				ML.Debug( "рог " .. slot .. ": варианта «" .. tostring( want ) .. "» в реплике нет" ) --@debug
 				if h.blocked ~= want then
 					h.blocked = want               -- например, Коралл ещё добывает другой рог
-					ML.Chat( "рог " .. slot .. ": " .. ProdTitle( want ) .. " сейчас запустить нельзя, рог оставлен свободным" )
+					ML.Trace( "рог " .. slot .. ": " .. ProdTitle( want ) .. " сейчас запустить нельзя, рог оставлен свободным" )
 				end
 			end
 		end
@@ -755,10 +755,14 @@ end
 --------------------------------------------------------------------------------
 -- Сундучок хранителя: вся стопка открывается сразу в выбранный ресурс
 --------------------------------------------------------------------------------
-local chestAt = nil          -- в какую секунду проверить сумку
+local chestCall = nil -- ссылка только на ещё не выполненный вызов
 
 function C.ChestSoon( seconds )
-	chestAt = ML.tick + ( seconds or 2 )
+	if chestCall then common.CancelDelayedCall( chestCall ) chestCall = nil end
+	chestCall = common.DelayedCall( math.max( 1, ( seconds or 2 ) * 1000 ), function()
+		chestCall = nil
+		C.OpenChests()
+	end )
 end
 
 local function ChestVariant( itemId, want )
@@ -813,13 +817,13 @@ function C.OpenChests()
 			local title = ChestChoice( ch.chest ).name
 			local idx = ChestVariant( itemId, ch.chest )
 			if idx == nil then
-				ML.Chat( "сундучок хранителя: вариант «" .. title .. "» не найден среди наград, не открываю" )
+				ML.Trace( "сундучок хранителя: вариант «" .. title .. "» не найден среди наград, не открываю" )
 				chestTry = nil
 				return
 			end
 			if chestTry and chestTry.tries >= 3 then
 				-- сразу после почты сундучок может не открываться; три попытки — и ждём следующего повода
-				ML.Chat( "сундучок хранителя открыть не удалось. Попробую ещё раз при следующем входе или смене выбора" )
+				ML.Trace( "сундучок хранителя открыть не удалось. Попробую ещё раз при следующем входе или смене выбора" )
 				chestTry = nil
 				return
 			end
@@ -838,7 +842,7 @@ function C.OpenChests()
 	end
 	if chestTry then                     -- сундучков в сумке больше нет: открыты
 		ch.chestGot, ch.chestCount = ML.Now(), chestTry.count
-		ML.Chat( "сундучки хранителя открыты: " .. N( chestTry.count ) .. " шт. — " .. chestTry.title )
+		ML.Trace( "сундучки хранителя открыты: " .. N( chestTry.count ) .. " шт. — " .. chestTry.title )
 		chestTry = nil
 		Changed()
 	end
@@ -944,9 +948,5 @@ function C.Init()
 end
 
 function C.OnSecond()
-	if chestAt and ML.tick >= chestAt then
-		chestAt = nil
-		C.OpenChests()
-	end
 	if dirty then C.Save() end
 end
