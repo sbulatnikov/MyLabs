@@ -148,6 +148,7 @@ userMods = {
 	SetGlobalConfigSection = function( name, t ) stored[ name ] = Clone( t ) world.saves = world.saves + 1 end,
 }
 common = {
+	GetAddonInfo = function( name ) return false end,
 	GetAddonName = function() return "MyLabs" end,
 	LogInfo = function( filter, w ) out[ #out + 1 ] = "LOG " .. w.w all[ #all + 1 ] = w.w end,
 	RegisterEventHandler = function( fn, ev ) handlers[ ev ] = handlers[ ev ] or {} table.insert( handlers[ ev ], fn ) end,
