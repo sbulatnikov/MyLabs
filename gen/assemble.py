@@ -94,3 +94,7 @@ print('version', VERSION, '| broken refs:', bad, '| orphan widgets:', orphans, '
 print('files:', sum(len(fs) for _, _, fs in os.walk(OUT)))
 if bad or orphans or missing:
     sys.exit(1)
+
+# The panel clones this descriptor, including its static texture.
+import panel_icon
+panel_icon.apply(OUT)
