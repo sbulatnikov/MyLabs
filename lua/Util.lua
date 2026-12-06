@@ -3,7 +3,7 @@
 --------------------------------------------------------------------------------
 Global( "ML", {} )
 
-ML.VERSION = "0.9.5"
+ML.VERSION = "0.9.7"
 ML.TAG = "[MyLabs] "
 ML.tick = 0                -- секунды с запуска (EVENT_SECOND_TIMER)
 ML.DEBUG = false           -- подробный журнал шагов автоматики (/mylabs debug) --@debug

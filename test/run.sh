@@ -19,6 +19,8 @@ if [ -z "$LUA" ]; then
 	done
 fi
 [ -n "$LUA" ] || { echo "не найден texlua или luajit (можно указать LUA=<путь>)"; exit 1; }
+
+"$PY" "$HERE/test/aopanel.py" "$LUA"
 "$PY" "$HERE/gen/assemble.py" "$OUT" | tail -2
 "$PY" "$HERE/gen/tree.py" "$OUT/MyLabs" "$OUT/tree.lua" > /dev/null
 iconv -f utf-8 -t cp1251 "$HERE/test/run.lua" > "$OUT/run1251.lua"
