@@ -57,6 +57,10 @@ open(os.path.join(OUT, 'AddonDesc.(UIAddon).xdb'), 'w', encoding='utf-8').write(
 open(os.path.join(OUT, 'Texts', 'AddonName.txt'), 'wb').write(b'\xff\xfe' + ('MyLabs v' + VERSION).encode('utf-16-le'))
 
 # проверка ссылок
+# Создаём иконку до проверки ресурсов и выхода из сборщика.
+import panel_icon
+panel_icon.apply(OUT)
+
 bad = 0
 for root, _, files in os.walk(OUT):
     for f in files:
@@ -94,7 +98,3 @@ print('version', VERSION, '| broken refs:', bad, '| orphan widgets:', orphans, '
 print('files:', sum(len(fs) for _, _, fs in os.walk(OUT)))
 if bad or orphans or missing:
     sys.exit(1)
-
-# The panel clones this descriptor, including its static texture.
-import panel_icon
-panel_icon.apply(OUT)
