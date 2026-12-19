@@ -129,7 +129,7 @@ local function OnSlash( p )
 		C.Changed()
 		ML.Chat( ML.db.auto and "автоматика включена: сбор и запуск при разговоре с рогом, открытие сундучков"
 			or "автоматика выключена: аддон только записывает то, что видит" )
-		if ML.db.auto then C.ChestSoon( 1 ) end
+		if ML.db.auto then C.ChestSoon( 0 ) end
 	elseif rest == "reset" then
 		C.ForgetHorns()
 		ML.Chat( "рога этого персонажа забыты. Поговорите с каждым рогом — строки соберутся заново" )
@@ -226,6 +226,8 @@ local function Start()
 	On( "EVENT_INTERACTION_STARTED", C.OnInteraction )
 	On( "EVENT_CURRENCY_VALUE_CHANGED", C.OnCurrency )
 	On( "EVENT_CONTAINER_ITEM_ADDED", C.OnItemAdded )
+	On( "EVENT_CONTAINER_ITEM_CHANGED", C.OnItemChanged )
+	On( "EVENT_CONTAINER_ITEM_REMOVED", C.OnItemRemoved )
 	On( "EVENT_AVATAR_CLIENT_ZONE_CHANGED", C.OnZoneChanged )
 	On( "EVENT_MATCH_MAKING_EVENTS_CHANGED", C.ReadVisits )
 	On( "EVENT_MATCH_MAKING_EVENT_VISITS_CHANGED", C.OnVisitsChanged )

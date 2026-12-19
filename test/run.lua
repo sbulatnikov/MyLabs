@@ -253,7 +253,10 @@ unit = { GetFactionId = function( id ) return { GetInfo = function() return { sy
 cartographer = { GetCurrentZoneInfo = function() return { sysZoneName = world.zone, zoneName = W( "Личный аллод" ) } end }
 ITEM_CONT_INVENTORY = 5
 WIDGET_ALIGN_LOW_ABS = 7
-containerLib = { GetItems = function( c ) return world.bag end }
+containerLib = {
+	GetItems = function( c ) return world.bag end,
+	IsItemEnabled = function( id ) return not world.itemBusy end,
+}
 itemLib = {
 	GetItemInfo = function( id ) return { name = W( id == 901 and "Сундучок хранителя подземелий" or "Хлам" ), sysName = "" } end,
 	GetStackInfo = function( id ) return { count = 10, limit = 20 } end,
@@ -657,10 +660,28 @@ Fire( "EVENT_CONTAINER_ITEM_ADDED", { itemId = 900, slotType = 5, slot = 1, isNe
 Tick( 4 )
 check( #world.used == 0, "обычный предмет в сумке сундучки не трогает" )
 Fire( "EVENT_CONTAINER_ITEM_ADDED", { itemId = 901, slotType = 5, slot = 3, isNewItem = true, sysName = "" } )
+AdvanceDelay( 1 )
+check( #world.used == 1, "первый запрос сразу после получения сундучка" )
+Fire( "EVENT_CONTAINER_ITEM_CHANGED", { itemId = 901, slotType = 5 } )
 Tick( 1 )
-check( #world.used == 0, "в первую секунду после почты не открываем" )
+check( #world.used == 1, "изменение стопки не дублирует запрос" )
 Tick( 20 )
 check( #world.used == 3, "три попытки и понятное сообщение (попыток: " .. #world.used .. ")" )
+world.used, world.itemBusy, world.chestOpens = {}, true, true
+Fire( "EVENT_CONTAINER_ITEM_CHANGED", { itemId = 901, slotType = 5 } )
+AdvanceDelay( 600 )
+check( #world.used == 0, "занятый предмет не используем" )
+world.itemBusy = false
+AdvanceDelay( 250 )
+check( #world.used == 1, "стопка открыта сразу после снятия блокировки" )
+Fire( "EVENT_CONTAINER_ITEM_REMOVED", { itemId = 901, slotType = 5, isRemovedItem = true } )
+AdvanceDelay( 1 )
+world.bag[ 3 ] = 901
+Fire( "EVENT_CONTAINER_ITEM_ADDED", { itemId = 901, slotType = 5, isNewItem = true } )
+AdvanceDelay( 1 )
+check( #world.used == 2, "второй сундучок не ждёт таймера первого" )
+Tick( 4 )
+world.bag[ 3 ], world.chestOpens = 901, false
 me.chest = "tear"
 world.used = {}
 ML.Core.ChestSoon( 0 )
