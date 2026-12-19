@@ -95,6 +95,7 @@ missing = sorted(set(n for n in re.findall(r'(?:W|Child)\(\s*(?:[\w.\[\] ]+,\s*)
 missing += sorted(set(n + '*' for n in re.findall(r'(?:W|Child)\(\s*(?:[\w.\[\] ]+,\s*)?"(\w+)"\s*\.\.', ui)
                       if not any(x.startswith(n) and x != n for x in names)))
 print('version', VERSION, '| broken refs:', bad, '| orphan widgets:', orphans, '| widgets missing for script:', missing)
+shutil.copyfile(os.path.join(SRC, 'addon-manifest.json'), os.path.join(OUT, 'addon-manifest.json'))
 print('files:', sum(len(fs) for _, _, fs in os.walk(OUT)))
 if bad or orphans or missing:
     sys.exit(1)
