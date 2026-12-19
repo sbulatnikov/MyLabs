@@ -896,11 +896,14 @@ function C.SetChest( charKey, key )
 end
 
 --------------------------------------------------------------------------------
--- Запуск и секундный такт
---------------------------------------------------------------------------------
---------------------------------------------------------------------------------
 -- Посещения лабиринтов за неделю: счётчик игры из окна «Сражения»
 --------------------------------------------------------------------------------
+-- Сброс в четверг 03:00 по Москве. Начало Unix-времени тоже четверг 00:00 UTC.
+local WEEK_MS = 7 * ML.DAY_MS
+local function WeekOf( ms )
+	return math.floor( ms / WEEK_MS )
+end
+
 -- Сражение «Лабиринт» узнаём по типу «грабительский налёт» с недельным лимитом; номер сражения
 -- у игры меняется от входа к входу, поэтому его не храним.
 local function LabyrinthVisits( id )
@@ -909,18 +912,24 @@ local function LabyrinthVisits( id )
 	if type( info ) ~= "table" or type( info.eventType ) ~= "table" or info.eventType.pillage == nil then return nil end
 	local max = info.maxVisitsPerWeek
 	if type( max ) ~= "number" or max <= 0 then return nil end
-	-- Ожидаем: пока посещений за неделю не было, игра счётчик не присылает (nil) — это ноль
-	local n = type( info.weeklyVisits ) == "number" and info.weeklyVisits or 0
-	return n, max
+	-- Ожидаем: недельное число ещё не пришло — сохраняем последнее значение этой недели.
+	if type( info.weeklyVisits ) ~= "number" then
+		local ch = C.Char()
+		if ch and ch.visits then return nil end
+		return 0, max
+	end
+	return info.weeklyVisits, max
 end
 
 local function StoreVisits( n, max )
 	local ch = C.Char()
 	if not ch then return end
 	local v = ch.visits
-	local same = type( v ) == "table" and v.n == n and v.max == max
-	ch.visits = { n = n, max = max, at = ML.Now() }
-	if not same then Changed() end
+	local now = ML.Now()
+	if type( v ) == "table" and type( v.at ) == "number" and v.n == n and v.max == max
+		and WeekOf( v.at ) == WeekOf( now ) then return end
+	ch.visits = { n = n, max = max, at = now }
+	Changed()
 end
 
 function C.ReadVisits()
@@ -943,18 +952,20 @@ function C.OnVisitsChanged( p )
 end
 
 -- Просим игру присылать список сражений (сама она делает это только при открытом окне «Сражения»)
+local listening = false
 function C.ListenVisits()
 	-- Ожидаем: сражения персонажу могут быть ещё закрыты — тогда посещений не показываем
 	if not matchMaking.CanUseMatchMaking() then return end
-	matchMaking.ListenEvents( true )
+	if not listening or not matchMaking.IsEventListValid() then
+		listening = true
+		matchMaking.ListenEvents( true )
+	end
 	C.ReadVisits()
 end
 
--- Игра обнуляет недельный счётчик в ночь со среды на четверг в 03:00 по Москве — это четверг 00:00 UTC.
--- Unix-время началось в четверг 00:00 UTC, поэтому номер недели — просто целая часть от деления на неделю.
-local WEEK_MS = 7 * ML.DAY_MS
-local function WeekOf( ms )
-	return math.floor( ms / WEEK_MS )
+function C.OnBattlesAvailability( p )
+	listening = false
+	if p.isAvailable then C.ListenVisits() end
 end
 
 -- Сколько раз персонаж посетил лабиринты за неделю: n, max; nil — данных нет.
@@ -971,7 +982,6 @@ function C.Init()
 	EnsureMe()
 	C.OnZoneChanged()
 	C.ReadCurrencies()
-	C.ListenVisits()
 	C.ChestSoon( 0 )
 	C.Save()
 end

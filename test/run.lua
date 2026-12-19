@@ -831,17 +831,36 @@ check( ML.Core.Visits( ML.Core.Char() ) == 0, "чужое сражение сч�
 Fire( "EVENT_MATCH_MAKING_EVENT_VISITS_CHANGED", { eventId = 501 } )
 Tick( 1 )
 check( ML.Core.Visits( ML.Core.Char() ) == 3 and Val( Find( "CharVisits", Find( "CharRow1" ) ) ) == "3/5", "после посещения — 3 из 5" )
+world.visits = nil
+Fire( "EVENT_MATCH_MAKING_EVENTS_CHANGED", {} )
 Tick( 2 )
+check( ML.Core.Visits( ML.Core.Char() ) == 3, "неполный список не обнуляет посещения" )
 Login( Lab( "Новичок", 1004, { noBattles = true, battlesReady = true, visits = 4 } ) )
 Click( Find( "MLButton" ) )
 check( world.listen == nil and ML.Core.Visits( ML.Core.Char() ) == nil, "сражения закрыты — список не запрашиваем, посещений нет" )
 check( ML.Core.Visits( ML.db.chars.c1003 ) == 3, "посещения другого персонажа сохранились" )
+world.noBattles = false
+Fire( "EVENT_MATCH_MAKING_EVENTS_AVAILABILITY_CHANGED", { isAvailable = true } )
+check( world.listen and ML.Core.Visits( ML.Core.Char() ) == 4, "сражения стали доступны после входа" )
+world.visits = 5
+Fire( "EVENT_MATCH_MAKING_EVENT_ADDED", { eventId = 501 } )
+check( ML.Core.Visits( ML.Core.Char() ) == 5, "лабиринт добавлен отдельно" )
+world.visits = 0
+ML.UI.ShowWindow( false )
+ML.UI.ShowWindow( true )
+check( Val( Find( "CardVisits" ) ) == "Посещения лабиринтов: 0 из 5", "при открытии окна читаем явный ноль игры" )
 -- недельный счётчик игра обнуляет в четверг 00:00 UTC (03:00 по Москве)
 local WEEK = 7 * 86400000
 local reset = ( math.floor( clock / WEEK ) + 1 ) * WEEK
 clock = reset - 1000
 check( ML.Core.Visits( ML.db.chars.c1003 ) == 3, "за секунду до обнуления число прежнее" )
+world.visits = 3
+Fire( "EVENT_MATCH_MAKING_EVENT_VISITS_CHANGED", { eventId = 501 } )
+Tick( 1 )
 clock = reset + 1000
+Fire( "EVENT_MATCH_MAKING_EVENT_VISITS_CHANGED", { eventId = 501 } )
+Tick( 1 )
+check( Val( Find( "CardVisits" ) ) == "Посещения лабиринтов: 3 из 5", "то же число в новой неделе обновляет окно" )
 local rn, rmax = ML.Core.Visits( ML.db.chars.c1003 )
 check( rn == 0 and rmax == 5, "после четверга 03:00 по Москве — 0 из 5" )
 check( os.date( "!%w %H:%M", reset / 1000 ) == "4 00:00", "граница недели — четверг 00:00 UTC" )
