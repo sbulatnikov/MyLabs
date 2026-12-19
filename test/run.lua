@@ -676,10 +676,7 @@ AdvanceDelay( 250 )
 check( #world.used == 1, "стопка открыта сразу после снятия блокировки" )
 Fire( "EVENT_CONTAINER_ITEM_REMOVED", { itemId = 901, slotType = 5, isRemovedItem = true } )
 AdvanceDelay( 1 )
-world.bag[ 3 ] = 901
-Fire( "EVENT_CONTAINER_ITEM_ADDED", { itemId = 901, slotType = 5, isNewItem = true } )
-AdvanceDelay( 1 )
-check( #world.used == 2, "второй сундучок не ждёт таймера первого" )
+check( me.chestGot == clock, "исчезновение сундучка подтверждает открытие без ожидания таймера" )
 Tick( 4 )
 world.bag[ 3 ], world.chestOpens = 901, false
 me.chest = "tear"

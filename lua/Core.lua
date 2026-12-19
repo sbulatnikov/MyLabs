@@ -837,7 +837,6 @@ function C.OpenChests()
 				return
 			end
 			chestWaits = 0
-			if chestTry and chestTry.itemId ~= itemId then chestTry = nil end
 			if chestTry and chestTry.tries >= 3 then
 				-- сразу после почты сундучок может не открываться; три попытки — и ждём следующего повода
 				ML.Trace( "сундучок хранителя открыть не удалось. Попробую ещё раз при следующем входе или смене выбора" )
