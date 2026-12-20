@@ -394,7 +394,10 @@ function UI.OnSecond()
 end
 
 function UI.ShowWindow( on )
-	if on and not ui.window:IsVisible() then UI.sel = C.me end
+	if on and not ui.window:IsVisible() then
+		UI.sel = C.me
+		C.ListenVisits()
+	end
 	if not on then
 		menu = nil
 	end

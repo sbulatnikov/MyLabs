@@ -253,7 +253,10 @@ unit = { GetFactionId = function( id ) return { GetInfo = function() return { sy
 cartographer = { GetCurrentZoneInfo = function() return { sysZoneName = world.zone, zoneName = W( "Личный аллод" ) } end }
 ITEM_CONT_INVENTORY = 5
 WIDGET_ALIGN_LOW_ABS = 7
-containerLib = { GetItems = function( c ) return world.bag end }
+containerLib = {
+	GetItems = function( c ) return world.bag end,
+	IsItemEnabled = function( id ) return not world.itemBusy end,
+}
 itemLib = {
 	GetItemInfo = function( id ) return { name = W( id == 901 and "Сундучок хранителя подземелий" or "Хлам" ), sysName = "" } end,
 	GetStackInfo = function( id ) return { count = 10, limit = 20 } end,
@@ -657,10 +660,25 @@ Fire( "EVENT_CONTAINER_ITEM_ADDED", { itemId = 900, slotType = 5, slot = 1, isNe
 Tick( 4 )
 check( #world.used == 0, "обычный предмет в сумке сундучки не трогает" )
 Fire( "EVENT_CONTAINER_ITEM_ADDED", { itemId = 901, slotType = 5, slot = 3, isNewItem = true, sysName = "" } )
+AdvanceDelay( 1 )
+check( #world.used == 1, "первый запрос сразу после получения сундучка" )
+Fire( "EVENT_CONTAINER_ITEM_CHANGED", { itemId = 901, slotType = 5 } )
 Tick( 1 )
-check( #world.used == 0, "в первую секунду после почты не открываем" )
+check( #world.used == 1, "изменение стопки не дублирует запрос" )
 Tick( 20 )
 check( #world.used == 3, "три попытки и понятное сообщение (попыток: " .. #world.used .. ")" )
+world.used, world.itemBusy, world.chestOpens = {}, true, true
+Fire( "EVENT_CONTAINER_ITEM_CHANGED", { itemId = 901, slotType = 5 } )
+AdvanceDelay( 600 )
+check( #world.used == 0, "занятый предмет не используем" )
+world.itemBusy = false
+AdvanceDelay( 250 )
+check( #world.used == 1, "стопка открыта сразу после снятия блокировки" )
+Fire( "EVENT_CONTAINER_ITEM_REMOVED", { itemId = 901, slotType = 5, isRemovedItem = true } )
+AdvanceDelay( 1 )
+check( me.chestGot == clock, "исчезновение сундучка подтверждает открытие без ожидания таймера" )
+Tick( 4 )
+world.bag[ 3 ], world.chestOpens = 901, false
 me.chest = "tear"
 world.used = {}
 ML.Core.ChestSoon( 0 )
@@ -813,17 +831,36 @@ check( ML.Core.Visits( ML.Core.Char() ) == 0, "чужое сражение сч�
 Fire( "EVENT_MATCH_MAKING_EVENT_VISITS_CHANGED", { eventId = 501 } )
 Tick( 1 )
 check( ML.Core.Visits( ML.Core.Char() ) == 3 and Val( Find( "CharVisits", Find( "CharRow1" ) ) ) == "3/5", "после посещения — 3 из 5" )
+world.visits = nil
+Fire( "EVENT_MATCH_MAKING_EVENTS_CHANGED", {} )
 Tick( 2 )
+check( ML.Core.Visits( ML.Core.Char() ) == 3, "неполный список не обнуляет посещения" )
 Login( Lab( "Новичок", 1004, { noBattles = true, battlesReady = true, visits = 4 } ) )
 Click( Find( "MLButton" ) )
 check( world.listen == nil and ML.Core.Visits( ML.Core.Char() ) == nil, "сражения закрыты — список не запрашиваем, посещений нет" )
 check( ML.Core.Visits( ML.db.chars.c1003 ) == 3, "посещения другого персонажа сохранились" )
+world.noBattles = false
+Fire( "EVENT_MATCH_MAKING_EVENTS_AVAILABILITY_CHANGED", { isAvailable = true } )
+check( world.listen and ML.Core.Visits( ML.Core.Char() ) == 4, "сражения стали доступны после входа" )
+world.visits = 5
+Fire( "EVENT_MATCH_MAKING_EVENT_ADDED", { eventId = 501 } )
+check( ML.Core.Visits( ML.Core.Char() ) == 5, "лабиринт добавлен отдельно" )
+world.visits = 0
+ML.UI.ShowWindow( false )
+ML.UI.ShowWindow( true )
+check( Val( Find( "CardVisits" ) ) == "Посещения лабиринтов: 0 из 5", "при открытии окна читаем явный ноль игры" )
 -- недельный счётчик игра обнуляет в четверг 00:00 UTC (03:00 по Москве)
 local WEEK = 7 * 86400000
 local reset = ( math.floor( clock / WEEK ) + 1 ) * WEEK
 clock = reset - 1000
 check( ML.Core.Visits( ML.db.chars.c1003 ) == 3, "за секунду до обнуления число прежнее" )
+world.visits = 3
+Fire( "EVENT_MATCH_MAKING_EVENT_VISITS_CHANGED", { eventId = 501 } )
+Tick( 1 )
 clock = reset + 1000
+Fire( "EVENT_MATCH_MAKING_EVENT_VISITS_CHANGED", { eventId = 501 } )
+Tick( 1 )
+check( Val( Find( "CardVisits" ) ) == "Посещения лабиринтов: 3 из 5", "то же число в новой неделе обновляет окно" )
 local rn, rmax = ML.Core.Visits( ML.db.chars.c1003 )
 check( rn == 0 and rmax == 5, "после четверга 03:00 по Москве — 0 из 5" )
 check( os.date( "!%w %H:%M", reset / 1000 ) == "4 00:00", "граница недели — четверг 00:00 UTC" )

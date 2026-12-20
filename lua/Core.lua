@@ -755,6 +755,7 @@ end
 --------------------------------------------------------------------------------
 -- Сундучок хранителя: вся стопка открывается сразу в выбранный ресурс
 --------------------------------------------------------------------------------
+local chestWaits = 0
 local chestCall = nil -- ссылка только на ещё не выполненный вызов
 
 function C.ChestSoon( seconds )
@@ -791,7 +792,7 @@ local function ChestVariant( itemId, want )
 	return nil
 end
 
-local chestTry = nil         -- { count, tries, key }: сундучки, которые мы открываем прямо сейчас
+local chestTry = nil         -- { itemId, count, tries, title }: сундучки, которые мы открываем прямо сейчас
 
 local function ChestChoice( key )
 	for _, c in ipairs( ML.CHEST_CHOICES ) do
@@ -801,26 +802,41 @@ local function ChestChoice( key )
 end
 C.ChestChoice = ChestChoice
 
+-- Ожидаем: сумка или награды ещё загружаются, либо предмет занят транзакцией —
+-- ждём до пяти секунд, не расходуя попытки открытия.
+local function WaitForChest()
+	if chestWaits >= 20 then
+		chestWaits, chestTry = 0, nil
+		return
+	end
+	chestWaits = chestWaits + 1
+	C.ChestSoon( 0.25 )
+end
+
 function C.OpenChests()
 	local ch = C.Char()
 	if not ch or not ML.db.auto or not ChestChoice( ch.chest ) then
-		chestTry = nil
+		chestWaits, chestTry = 0, nil
 		return
 	end
 	if ITEM_CONT_INVENTORY == nil then return end
 	local items = containerLib.GetItems( ITEM_CONT_INVENTORY )
-	-- Ожидаем: сумка может быть ещё не загружена (nil) — проверим при следующем поводе
-	if type( items ) ~= "table" then return end
+	if type( items ) ~= "table" then return WaitForChest() end
 	for _, itemId in pairs( items ) do
 		local info = itemLib.GetItemInfo( itemId )
 		if type( info ) == "table" and HasWord( Lower( S( info.name ) ), CHEST_WORDS ) then
+			-- Ожидаем: получение из почты ещё не завершилось — проверим готовность позже
+			if not containerLib.IsItemEnabled( itemId ) then return WaitForChest() end
 			local title = ChestChoice( ch.chest ).name
 			local idx = ChestVariant( itemId, ch.chest )
 			if idx == nil then
+				if chestWaits < 20 then return WaitForChest() end
+				chestWaits = 0
 				ML.Trace( "сундучок хранителя: вариант «" .. title .. "» не найден среди наград, не открываю" )
 				chestTry = nil
 				return
 			end
+			chestWaits = 0
 			if chestTry and chestTry.tries >= 3 then
 				-- сразу после почты сундучок может не открываться; три попытки — и ждём следующего повода
 				ML.Trace( "сундучок хранителя открыть не удалось. Попробую ещё раз при следующем входе или смене выбора" )
@@ -831,15 +847,16 @@ function C.OpenChests()
 			-- Ожидаем: GetStackInfo возвращает nil для предмета не в стопке — тогда он один
 			local count = type( stack ) == "table" and tonumber( stack.count ) or 1
 			if count < 1 then count = 1 end
-			chestTry = { count = count, tries = ( chestTry and chestTry.tries or 0 ) + 1, title = title }
+			chestTry = { itemId = itemId, count = count, tries = ( chestTry and chestTry.tries or 0 ) + 1, title = title }
 			ML.Debug( "сундучок: открываю " .. N( count ) .. " шт., вариант " .. N( idx ) .. ", попытка " .. chestTry.tries ) --@debug
 			-- Ожидаем: сразу после почты сундучок может не открыться. UseItemAndTakeActions ничего не возвращает —
 			-- через 3 секунды проверяем сумку: сундучки остались — пробуем снова, не больше трёх раз.
+			C.ChestSoon( 3 )
 			avatar.UseItemAndTakeActions( itemId, count, idx )
-			C.ChestSoon( 3 )                 -- проверим, что сундучки действительно исчезли
 			return
 		end
 	end
+	chestWaits = 0
 	if chestTry then                     -- сундучков в сумке больше нет: открыты
 		ch.chestGot, ch.chestCount = ML.Now(), chestTry.count
 		ML.Trace( "сундучки хранителя открыты: " .. N( chestTry.count ) .. " шт. — " .. chestTry.title )
@@ -850,9 +867,21 @@ end
 
 function C.OnItemAdded( p )
 	if p.isNewItem ~= true then return end
+	C.OnItemChanged( p )
+end
+
+function C.OnItemChanged( p )
+	-- Изменения при использовании стопки не должны запускать повторное открытие.
+	if chestTry or chestWaits > 0 then return end
 	if ITEM_CONT_INVENTORY ~= nil and p.slotType ~= ITEM_CONT_INVENTORY then return end
 	local info = itemLib.GetItemInfo( p.itemId )
-	if type( info ) == "table" and HasWord( Lower( S( info.name ) ), CHEST_WORDS ) then C.ChestSoon( 2 ) end
+	if type( info ) == "table" and HasWord( Lower( S( info.name ) ), CHEST_WORDS ) then C.ChestSoon( 0 ) end
+end
+
+function C.OnItemRemoved( p )
+	if chestTry and p.slotType == ITEM_CONT_INVENTORY and p.isRemovedItem and p.itemId == chestTry.itemId then
+		C.ChestSoon( 0 )
+	end
 end
 
 function C.SetChest( charKey, key )
@@ -861,17 +890,20 @@ function C.SetChest( charKey, key )
 	ch.chest = key
 	Changed()
 	if charKey == C.me then
-		chestTry = nil
-		C.ChestSoon( 1 )
+		chestWaits, chestTry = 0, nil
+		C.ChestSoon( 0 )
 	end
 end
 
 --------------------------------------------------------------------------------
--- Запуск и секундный такт
---------------------------------------------------------------------------------
---------------------------------------------------------------------------------
 -- Посещения лабиринтов за неделю: счётчик игры из окна «Сражения»
 --------------------------------------------------------------------------------
+-- Сброс в четверг 03:00 по Москве. Начало Unix-времени тоже четверг 00:00 UTC.
+local WEEK_MS = 7 * ML.DAY_MS
+local function WeekOf( ms )
+	return math.floor( ms / WEEK_MS )
+end
+
 -- Сражение «Лабиринт» узнаём по типу «грабительский налёт» с недельным лимитом; номер сражения
 -- у игры меняется от входа к входу, поэтому его не храним.
 local function LabyrinthVisits( id )
@@ -880,18 +912,24 @@ local function LabyrinthVisits( id )
 	if type( info ) ~= "table" or type( info.eventType ) ~= "table" or info.eventType.pillage == nil then return nil end
 	local max = info.maxVisitsPerWeek
 	if type( max ) ~= "number" or max <= 0 then return nil end
-	-- Ожидаем: пока посещений за неделю не было, игра счётчик не присылает (nil) — это ноль
-	local n = type( info.weeklyVisits ) == "number" and info.weeklyVisits or 0
-	return n, max
+	-- Ожидаем: недельное число ещё не пришло — сохраняем последнее значение этой недели.
+	if type( info.weeklyVisits ) ~= "number" then
+		local ch = C.Char()
+		if ch and ch.visits then return nil end
+		return 0, max
+	end
+	return info.weeklyVisits, max
 end
 
 local function StoreVisits( n, max )
 	local ch = C.Char()
 	if not ch then return end
 	local v = ch.visits
-	local same = type( v ) == "table" and v.n == n and v.max == max
-	ch.visits = { n = n, max = max, at = ML.Now() }
-	if not same then Changed() end
+	local now = ML.Now()
+	if type( v ) == "table" and type( v.at ) == "number" and v.n == n and v.max == max
+		and WeekOf( v.at ) == WeekOf( now ) then return end
+	ch.visits = { n = n, max = max, at = now }
+	Changed()
 end
 
 function C.ReadVisits()
@@ -914,18 +952,20 @@ function C.OnVisitsChanged( p )
 end
 
 -- Просим игру присылать список сражений (сама она делает это только при открытом окне «Сражения»)
+local listening = false
 function C.ListenVisits()
 	-- Ожидаем: сражения персонажу могут быть ещё закрыты — тогда посещений не показываем
 	if not matchMaking.CanUseMatchMaking() then return end
-	matchMaking.ListenEvents( true )
+	if not listening or not matchMaking.IsEventListValid() then
+		listening = true
+		matchMaking.ListenEvents( true )
+	end
 	C.ReadVisits()
 end
 
--- Игра обнуляет недельный счётчик в ночь со среды на четверг в 03:00 по Москве — это четверг 00:00 UTC.
--- Unix-время началось в четверг 00:00 UTC, поэтому номер недели — просто целая часть от деления на неделю.
-local WEEK_MS = 7 * ML.DAY_MS
-local function WeekOf( ms )
-	return math.floor( ms / WEEK_MS )
+function C.OnBattlesAvailability( p )
+	listening = false
+	if p.isAvailable then C.ListenVisits() end
 end
 
 -- Сколько раз персонаж посетил лабиринты за неделю: n, max; nil — данных нет.
@@ -942,8 +982,7 @@ function C.Init()
 	EnsureMe()
 	C.OnZoneChanged()
 	C.ReadCurrencies()
-	C.ListenVisits()
-	C.ChestSoon( 5 )
+	C.ChestSoon( 0 )
 	C.Save()
 end
 
