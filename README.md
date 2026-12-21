@@ -5,7 +5,7 @@
 
 ![Окно MyLabs](release/promo/MyLabs-1-cover.png)
 
-Версия 0.9.10 (бета). Автор — NoMercy.
+Версия 0.9.11 (бета). Автор — NoMercy.
 
 ## Что умеет
 
