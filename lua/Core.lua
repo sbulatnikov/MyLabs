@@ -909,7 +909,7 @@ end
 local function LabyrinthVisits( id )
 	local info = matchMaking.GetEventInfo( id )
 	-- Ожидаем: описания сражения может не быть (nil) — пропускаем
-	if type( info ) ~= "table" or type( info.eventType ) ~= "table" or info.eventType.pillage == nil then return nil end
+	if type( info ) ~= "table" or info.eventType ~= "pillage" then return nil end
 	local max = info.maxVisitsPerWeek
 	if type( max ) ~= "number" or max <= 0 then return nil end
 	-- Ожидаем: недельное число ещё не пришло — сохраняем последнее значение этой недели.

@@ -201,9 +201,9 @@ matchMaking = {
 	ListenEvents = function( on ) world.listen = on end,
 	GetEvents = function() return { [ 0 ] = 500, [ 1 ] = 502, [ 2 ] = 501 } end,
 	GetEventInfo = function( id )
-		if id == 500 then return { name = W( "Арена Смерти" ), eventType = { group = {} }, weeklyVisits = 9, maxVisitsPerWeek = 0 } end
-		if id == 502 then return { name = W( "Проверка на прочность" ), eventType = { pillage = {} }, weeklyVisits = nil, maxVisitsPerWeek = 0 } end
-		return { name = W( "Лабиринт" ), eventType = { pillage = { capacity = 1 } }, todayVisits = nil, maxVisitsPerDay = 0,
+		if id == 500 then return { name = W( "Арена Смерти" ), eventType = "group", eventTypeInfo = {}, weeklyVisits = 9, maxVisitsPerWeek = 10 } end
+		if id == 502 then return { name = W( "Проверка на прочность" ), eventType = "pillage", eventTypeInfo = {}, weeklyVisits = nil, maxVisitsPerWeek = 0 } end
+		return { name = W( "Лабиринт" ), eventType = "pillage", eventTypeInfo = {}, todayVisits = nil, maxVisitsPerDay = 0,
 			weeklyVisits = world.visits, maxVisitsPerWeek = 5, difficulty = W( "Обычная" ), isAvailable = true }
 	end,
 }
@@ -831,6 +831,12 @@ check( ML.Core.Visits( ML.Core.Char() ) == 0, "чужое сражение сч�
 Fire( "EVENT_MATCH_MAKING_EVENT_VISITS_CHANGED", { eventId = 501 } )
 Tick( 1 )
 check( ML.Core.Visits( ML.Core.Char() ) == 3 and Val( Find( "CharVisits", Find( "CharRow1" ) ) ) == "3/5", "после посещения — 3 из 5" )
+Fire( "EVENT_MATCH_MAKING_EVENT_VISITS_CHANGED", { eventId = 502 } )
+vn, vmax = ML.Core.Visits( ML.Core.Char() )
+check( vn == 3 and vmax == 5, "налёт без недельного лимита не меняет счётчик лабиринта" )
+if ML.Log then
+	check( string.find( table.concat( out, "\n" ), "НАЛЁТ «Лабиринт» тип=pillage", 1, true ), "журнал показывает строковый тип налёта" )
+end
 world.visits = nil
 Fire( "EVENT_MATCH_MAKING_EVENTS_CHANGED", {} )
 Tick( 2 )
