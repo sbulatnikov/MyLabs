@@ -66,12 +66,8 @@ end
 local function BattleLine( id )
 	local info = matchMaking.GetEventInfo( id )
 	if type( info ) ~= "table" then return "id=" .. tostring( id ) .. ": описания нет", false end
-	local kinds = {}
-	if type( info.eventType ) == "table" then
-		for k, _ in pairs( info.eventType ) do kinds[ #kinds + 1 ] = tostring( k ) end
-	end
-	local pillage = type( info.eventType ) == "table" and info.eventType.pillage ~= nil
-	return "«" .. ML.Text( info.name ) .. "» тип=" .. table.concat( kinds, "+" )
+	local pillage = info.eventType == "pillage"
+	return "«" .. ML.Text( info.name ) .. "» тип=" .. tostring( info.eventType )
 		.. " сегодня=" .. tostring( info.todayVisits ) .. "/" .. tostring( info.maxVisitsPerDay )
 		.. " неделя=" .. tostring( info.weeklyVisits ) .. "/" .. tostring( info.maxVisitsPerWeek )
 		.. " сложность=" .. ML.Text( info.difficulty ) .. " (" .. tostring( info.sysDifficultyMode ) .. ")"
